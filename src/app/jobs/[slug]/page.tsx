@@ -1,15 +1,20 @@
 "use client";
 
 import { useParams, notFound } from "next/navigation";
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { MapPin, Clock, DollarSign, Briefcase, Globe, ArrowLeft, Bookmark, Share2 } from "lucide-react";
+import { MapPin, Clock, DollarSign, Briefcase, Globe, ArrowLeft, Bookmark, Share2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { mockJobs } from "@/types";
+import { submitApplication } from "@/lib/actions/applications";
 
 export default function JobDetailPage() {
   const params = useParams();
   const job = mockJobs.find((j) => j.slug === params.slug);
+  const [showApplyModal, setShowApplyModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
 
   if (!job) {
     notFound();
@@ -194,9 +199,126 @@ export default function JobDetailPage() {
                 </a>
               </div>
 
-              <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-medium cursor-pointer">
+              <Button 
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-medium cursor-pointer"
+                onClick={() => setShowApplyModal(true)}
+              >
                 Apply Now
               </Button>
+              
+              {/* Apply Modal */}
+              {showApplyModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="bg-zinc-900 border border-white/10 rounded-2xl p-6 w-full max-w-md"
+                  >
+                    {submitSuccess ? (
+                      <div className="text-center py-8">
+                        <div className="w-16 h-16 mx-auto mb-4 bg-green-500/10 rounded-full flex items-center justify-center">
+                          <CheckCircle className="w-8 h-8 text-green-500" />
+                        </div>
+                        <h3 className="text-xl font-semibold text-white mb-2">Application Submitted!</h3>
+                        <p className="text-zinc-400 mb-4">We'll be in touch soon.</p>
+                        <Button 
+                          className="bg-blue-600 hover:bg-blue-700 cursor-pointer"
+                          onClick={() => setShowApplyModal(false)}
+                        >
+                          Close
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between mb-6">
+                          <h3 className="text-xl font-semibold text-white">Apply for this position</h3>
+                          <button 
+                            onClick={() => setShowApplyModal(false)}
+                            className="text-zinc-400 hover:text-white cursor-pointer"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        <form 
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            setIsSubmitting(true);
+                            const formData = new FormData(e.currentTarget);
+                            try {
+                              await submitApplication({
+                                jobId: job.id,
+                                candidateName: formData.get('name') as string,
+                                candidateEmail: formData.get('email') as string,
+                                candidatePhone: formData.get('phone') as string,
+                                coverLetter: formData.get('coverLetter') as string,
+                                linkedIn: formData.get('linkedIn') as string,
+                              });
+                              setSubmitSuccess(true);
+                            } catch (error) {
+                              console.error('Application error:', error);
+                            } finally {
+                              setIsSubmitting(false);
+                            }
+                          }}
+                          className="space-y-4"
+                        >
+                          <div>
+                            <label className="text-sm text-zinc-400 mb-1 block">Full Name *</label>
+                            <input
+                              name="name"
+                              required
+                              className="w-full bg-zinc-800/50 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-500 outline-none focus:border-blue-500/50"
+                              placeholder="John Doe"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm text-zinc-400 mb-1 block">Email *</label>
+                            <input
+                              name="email"
+                              type="email"
+                              required
+                              className="w-full bg-zinc-800/50 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-500 outline-none focus:border-blue-500/50"
+                              placeholder="john@example.com"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm text-zinc-400 mb-1 block">Phone</label>
+                            <input
+                              name="phone"
+                              className="w-full bg-zinc-800/50 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-500 outline-none focus:border-blue-500/50"
+                              placeholder="+1 (555) 123-4567"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm text-zinc-400 mb-1 block">LinkedIn URL</label>
+                            <input
+                              name="linkedIn"
+                              className="w-full bg-zinc-800/50 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-500 outline-none focus:border-blue-500/50"
+                              placeholder="https://linkedin.com/in/johndoe"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm text-zinc-400 mb-1 block">Cover Letter</label>
+                            <textarea
+                              name="coverLetter"
+                              rows={3}
+                              className="w-full bg-zinc-800/50 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-500 outline-none focus:border-blue-500/50 resize-none"
+                              placeholder="Tell us why you're a great fit..."
+                            />
+                          </div>
+                          <Button 
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-medium cursor-pointer disabled:opacity-50"
+                          >
+                            {isSubmitting ? 'Submitting...' : 'Submit Application'}
+                          </Button>
+                        </form>
+                      </>
+                    )}
+                  </motion.div>
+                </div>
+              )}
               
               <p className="text-xs text-zinc-500 text-center mt-4">
                 Application closes {new Date(job.expiresAt).toLocaleDateString()}
